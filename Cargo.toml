@@ -1,0 +1,23 @@
+[package]
+name = "kbrowser"
+version = "0.1.0"
+edition = "2021"
+description = "Кастомизируемый браузер на Rust (wry + tao)"
+
+[dependencies]
+wry = { version = "=0.37.0", features = ["devtools"] }
+tao = { version = "=0.26.1", features = ["rwh_06"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+dirs = "5"
+url = "2"
+percent-encoding = "2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

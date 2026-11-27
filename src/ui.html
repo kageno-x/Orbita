@@ -1,0 +1,87 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+:root{/*THEME_VARS*/}
+*{box-sizing:border-box;margin:0;padding:0;user-select:none}
+html,body{height:100%;background:var(--bg);color:var(--fg);font:var(--font-size) var(--font);overflow:hidden}
+#tabs{height:var(--tab-h);display:flex;align-items:flex-end;gap:2px;padding:4px 6px 0;background:var(--bg)}
+.tab{position:relative;display:flex;align-items:center;gap:6px;height:100%;min-width:60px;max-width:var(--tab-max);flex:1 1 var(--tab-max);
+  padding:0 8px 0 12px;background:var(--tab-bg);color:var(--fg-dim);border-radius:var(--radius) var(--radius) 0 0;cursor:default;overflow:hidden}
+.tab.active{background:var(--tab-active-bg);color:var(--fg)}
+.tab .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab .x{width:18px;height:18px;line-height:18px;text-align:center;border-radius:50%;opacity:.6}
+.tab .x:hover{background:var(--border);opacity:1}
+.tab.loading::after{content:"";position:absolute;left:0;bottom:0;height:2px;width:100%;background:var(--accent);animation:ld 1s linear infinite}
+@keyframes ld{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+#new{width:28px;height:28px;margin:0 0 4px 2px;border-radius:var(--radius);text-align:center;line-height:28px;color:var(--fg-dim)}
+#new:hover,.btn:hover{background:var(--tab-active-bg);color:var(--fg)}
+#bar{height:var(--bar-h);display:flex;align-items:center;gap:4px;padding:0 8px;background:var(--toolbar-bg);border-bottom:1px solid var(--border)}
+.btn{width:30px;height:30px;line-height:30px;text-align:center;border-radius:var(--radius);color:var(--fg-dim);font-size:15px}
+.btn.on{color:var(--accent)}
+#url{flex:1;height:30px;padding:0 12px;border:1px solid var(--border);border-radius:calc(var(--radius) * 2);background:var(--input-bg);color:var(--fg);font:inherit;user-select:text;outline:none}
+#url:focus{border-color:var(--accent)}
+/*CHROME_CSS*/
+</style></head>
+<body>
+<div id="tabs"></div>
+<div id="bar">
+  <div class="btn" data-a="back" title="Назад">&#8592;</div>
+  <div class="btn" data-a="forward" title="Вперёд">&#8594;</div>
+  <div class="btn" data-a="reload" title="Обновить">&#8635;</div>
+  <div class="btn" data-a="home" title="Домой">&#8962;</div>
+  <input id="url" spellcheck="false" placeholder="Поиск или адрес">
+  <div class="btn" id="star" data-a="bookmark" title="В закладки">&#9733;</div>
+  <div class="btn" data-a="bookmarks" title="Закладки">&#9776;</div>
+  <div class="btn" data-a="history" title="История">&#9202;</div>
+  <div class="btn" data-a="devtools" title="DevTools">&#9881;</div>
+</div>
+<script>
+const HOTKEYS = __HOTKEYS__;
+const post = o => window.ipc.postMessage(JSON.stringify(o));
+const $ = s => document.querySelector(s);
+let S = {tabs: [], active: -1, bookmarked: false};
+const urlEl = $('#url');
+
+function canon(e){
+  const m=[]; if(e.ctrlKey)m.push('ctrl'); if(e.altKey)m.push('alt'); if(e.metaKey)m.push('meta');
+  let k=e.key; if(k==='Shift'||k==='Control'||k==='Alt'||k==='Meta')return null;
+  const letter=/^[a-z]$/i.test(k);
+  if(e.shiftKey&&(k.length>1||letter))m.push('shift');
+  k={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',Escape:'escape'}[k]||k.toLowerCase();
+  m.push(k); return m.join('+');
+}
+addEventListener('keydown', e=>{
+  const c=canon(e); if(!c) return;
+  const a=HOTKEYS[c]; if(a){ e.preventDefault(); post({cmd:'action',name:a}); }
+}, true);
+
+function render(){
+  const el=$('#tabs'); el.innerHTML='';
+  S.tabs.forEach(t=>{
+    const d=document.createElement('div');
+    d.className='tab'+(t.id===S.active?' active':'')+(t.loading?' loading':'');
+    d.title=t.url;
+    d.innerHTML='<span class="t"></span><span class="x">&#10005;</span>';
+    d.querySelector('.t').textContent=t.title||t.url||'Новая вкладка';
+    d.onmousedown=e=>{ if(e.button===1){e.preventDefault();post({cmd:'close',id:t.id});} else if(e.button===0 && !e.target.classList.contains('x')) post({cmd:'switch',id:t.id}); };
+    d.querySelector('.x').onclick=e=>{e.stopPropagation();post({cmd:'close',id:t.id});};
+    el.appendChild(d);
+  });
+  const n=document.createElement('div'); n.id='new'; n.textContent='+'; n.onclick=()=>post({cmd:'action',name:'new_tab'});
+  el.appendChild(n);
+  const cur=S.tabs.find(t=>t.id===S.active);
+  if(document.activeElement!==urlEl) urlEl.value=cur?cur.url:'';
+  $('#star').classList.toggle('on',S.bookmarked);
+}
+window.kb={
+  setState(s){S=s;render();},
+  focusUrl(){urlEl.focus();urlEl.select();}
+};
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>post({cmd:'action',name:b.dataset.a}));
+urlEl.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){post({cmd:'navigate',url:urlEl.value});urlEl.blur();}
+  else if(e.key==='Escape'){const c=S.tabs.find(t=>t.id===S.active);urlEl.value=c?c.url:'';urlEl.blur();post({cmd:'focus_page'});}
+});
+urlEl.addEventListener('blur',render);
+post({cmd:'ready'});
+</script></body></html>
