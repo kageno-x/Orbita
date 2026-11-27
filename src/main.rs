@@ -1,8 +1,8 @@
 #![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
-
+ 
 mod config;
 mod store;
-
+ 
 use config::*;
 use std::collections::HashMap;
 use store::*;
@@ -14,7 +14,7 @@ use tao::{
 };
 use url::Url;
 use wry::{PageLoadEvent, Rect, WebContext, WebView, WebViewBuilder};
-
+ 
 #[derive(Debug)]
 enum Ev {
     Title(usize, String),
@@ -24,7 +24,7 @@ enum Ev {
     Chrome(String),
     Page(String),
 }
-
+ 
 struct Tab {
     id: usize,
     view: WebView,
@@ -33,7 +33,7 @@ struct Tab {
     loading: bool,
     zoom: f64,
 }
-
+ 
 struct App {
     cfg: Config,
     store: Store,
@@ -49,7 +49,7 @@ struct App {
     /// каноническая комбинация -> действие
     hotkeys: HashMap<String, String>,
 }
-
+ 
 /// Приводит "Ctrl+Shift+T" к виду "ctrl+shift+t" (порядок: ctrl, alt, meta, shift, клавиша)
 fn canon(combo: &str) -> String {
     let lower = combo.trim().to_lowercase();
@@ -86,21 +86,21 @@ fn canon(combo: &str) -> String {
     out.push(key);
     out.join("+")
 }
-
+ 
 fn html_escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
-
+ 
 fn data_url(html: &str) -> String {
     use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
     format!("data:text/html;charset=utf-8,{}", utf8_percent_encode(html, NON_ALPHANUMERIC))
 }
-
+ 
 impl App {
     fn chrome_height(&self) -> u32 {
         self.cfg.theme.tab_height + self.cfg.theme.toolbar_height
     }
-
+ 
     fn normalize(&self, input: &str) -> String {
         let s = input.trim();
         if s.is_empty() {
@@ -136,7 +136,7 @@ impl App {
         use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
         template.replace("{}", &utf8_percent_encode(query, NON_ALPHANUMERIC).to_string())
     }
-
+ 
     fn internal_page(&self, kind: &str) -> String {
         let t = &self.cfg.theme;
         let (title, entries): (&str, Vec<&Entry>) = match kind {
@@ -165,7 +165,7 @@ impl App {
             bg = t.bg, fg = t.fg, font = t.font, r = t.radius, hover = t.tab_active_bg, accent = t.accent, dim = t.fg_dim,
         )
     }
-
+ 
     fn content_script(&self) -> String {
         let hk: HashMap<&String, &String> = if self.cfg.javascript_hotkeys_in_pages {
             self.hotkeys.iter().filter(|(_, a)| !matches!(a.as_str(), "quit" | "devtools")).collect()
@@ -197,14 +197,14 @@ if(js){{try{{(0,eval)(js)}}catch(err){{console.error('[kbrowser user.js]',err)}}
             js = serde_json::to_string(&js).unwrap(),
         )
     }
-
+ 
     fn open_tab(&mut self, url: &str) {
         let id = self.next_id;
         self.next_id += 1;
         let size = self.window.inner_size().to_logical::<u32>(self.window.scale_factor());
         let ch = self.chrome_height();
         let bounds = Rect { x: 0, y: ch as i32, width: size.width, height: size.height.saturating_sub(ch) };
-
+ 
         let script = self.content_script();
         let blocked = self.cfg.blocked_domains.clone();
         let dl_dir = self
@@ -216,7 +216,7 @@ if(js){{try{{(0,eval)(js)}}catch(err){{console.error('[kbrowser user.js]',err)}}
             .unwrap_or_else(|| std::path::PathBuf::from("."));
         let (p_nav, p_title, p_load, p_new, p_ipc) =
             (self.proxy.clone(), self.proxy.clone(), self.proxy.clone(), self.proxy.clone(), self.proxy.clone());
-
+ 
         #[cfg(target_os = "linux")]
         let mut builder = {
             use wry::WebViewBuilderExtUnix;
@@ -224,7 +224,7 @@ if(js){{try{{(0,eval)(js)}}catch(err){{console.error('[kbrowser user.js]',err)}}
         };
         #[cfg(not(target_os = "linux"))]
         let mut builder = WebViewBuilder::new_as_child(&self.window);
-
+ 
         builder = builder
             .with_url(url)
             .with_bounds(bounds)
@@ -272,7 +272,7 @@ if(js){{try{{(0,eval)(js)}}catch(err){{console.error('[kbrowser user.js]',err)}}
         } else {
             builder = builder.with_web_context(&mut self.ctx);
         }
-
+ 
         match builder.build() {
             Ok(view) => {
                 if (self.cfg.default_zoom - 1.0).abs() > f64::EPSILON {
@@ -291,20 +291,20 @@ if(js){{try{{(0,eval)(js)}}catch(err){{console.error('[kbrowser user.js]',err)}}
             Err(e) => eprintln!("[kbrowser] не удалось создать вкладку: {e}"),
         }
     }
-
+ 
     fn tab_index(&self, id: usize) -> Option<usize> {
         self.tabs.iter().position(|t| t.id == id)
     }
-
+ 
     fn active_tab(&self) -> Option<&Tab> {
         self.tab_index(self.active).map(|i| &self.tabs[i])
     }
-
+ 
     fn active_tab_mut(&mut self) -> Option<&mut Tab> {
         let i = self.tab_index(self.active)?;
         Some(&mut self.tabs[i])
     }
-
+ 
     fn switch(&mut self, id: usize) {
         if self.tab_index(id).is_none() {
             return;
@@ -319,7 +319,7 @@ if(js){{try{{(0,eval)(js)}}catch(err){{console.error('[kbrowser user.js]',err)}}
         }
         self.push_state();
     }
-
+ 
     /// true => закрыть приложение
     fn close_tab(&mut self, id: usize) -> bool {
         let Some(i) = self.tab_index(id) else { return false };
@@ -335,7 +335,7 @@ if(js){{try{{(0,eval)(js)}}catch(err){{console.error('[kbrowser user.js]',err)}}
         }
         false
     }
-
+ 
     fn layout(&self) {
         let size = self.window.inner_size().to_logical::<u32>(self.window.scale_factor());
         let ch = self.chrome_height();
@@ -349,11 +349,11 @@ if(js){{try{{(0,eval)(js)}}catch(err){{console.error('[kbrowser user.js]',err)}}
             });
         }
     }
-
+ 
     fn display_url(url: &str) -> String {
         if url.starts_with("data:") || url == "about:blank" { String::new() } else { url.to_string() }
     }
-
+ 
     fn push_state(&mut self) {
         let bookmarked = self.active_tab().map(|t| self.store.is_bookmarked(&t.url)).unwrap_or(false);
         let tabs: Vec<_> = self
@@ -368,7 +368,7 @@ if(js){{try{{(0,eval)(js)}}catch(err){{console.error('[kbrowser user.js]',err)}}
             self.window.set_title(&title);
         }
     }
-
+ 
     fn navigate(&mut self, input: &str) {
         let s = input.trim();
         match s {
@@ -382,22 +382,6 @@ if(js){{try{{(0,eval)(js)}}catch(err){{console.error('[kbrowser user.js]',err)}}
                 return;
             }
             _ => {}
-        }
-        let url = self.normalize(s);
-        self.load(&url);
-    }
-
-    fn load(&mut self, url: &str) {
-        if let Some(t) = self.active_tab() {
-            t.view.load_url(url);
-            let _ = t.view.focus();
-        }
-    }
-
-    /// true => выйти
-    fn action(&mut self, name: &str) -> bool {
-        let name = name.trim_end_matches("_alt");
-        match name {
             "new_tab" => {
                 let home = self.cfg.homepage.clone();
                 self.open_tab(&home);
@@ -471,7 +455,7 @@ if(js){{try{{(0,eval)(js)}}catch(err){{console.error('[kbrowser user.js]',err)}}
         }
         false
     }
-
+ 
     /// true => выйти
     fn handle(&mut self, ev: Ev) -> bool {
         match ev {
@@ -526,15 +510,93 @@ if(js){{try{{(0,eval)(js)}}catch(err){{console.error('[kbrowser user.js]',err)}}
         false
     }
 }
-
-fn main() -> wry::Result<()> {
+ 
+fn log_error(msg: &str) {
+    let _ = std::fs::create_dir_all(config_dir());
+    let _ = std::fs::write(config_dir().join("error.log"), msg);
+}
+ 
+#[cfg(windows)]
+fn ps(script: &str) -> Option<String> {
+    use std::os::windows::process::CommandExt;
+    let out = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script])
+        .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+        .output()
+        .ok()?;
+    Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+ 
+/// Показывает окно с сообщением. Возвращает true, если нажали «Да» (при yes_no).
+fn show_message(title: &str, text: &str, yes_no: bool) -> bool {
+    #[cfg(windows)]
+    {
+        let esc = |s: &str| s.replace('\'', "''");
+        let buttons = if yes_no { "YesNo" } else { "OK" };
+        let script = format!(
+            "Add-Type -AssemblyName PresentationFramework; [System.Windows.MessageBox]::Show('{}','{}','{}')",
+            esc(text),
+            esc(title),
+            buttons
+        );
+        return ps(&script).map(|r| r == "Yes").unwrap_or(false);
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = yes_no;
+        eprintln!("{title}: {text}");
+        false
+    }
+}
+ 
+/// На Windows проверяет наличие WebView2 и при отсутствии предлагает скачать и поставить его.
+#[cfg(windows)]
+fn ensure_webview2() {
+    if wry::webview_version().is_ok() {
+        return;
+    }
+    if !show_message(
+        "kbrowser",
+        "Для работы нужен компонент Microsoft WebView2.\nСкачать и установить его сейчас? (около 2 МБ, права администратора не нужны)",
+        true,
+    ) {
+        std::process::exit(1);
+    }
+    ps("$p = Join-Path $env:TEMP 'MicrosoftEdgeWebview2Setup.exe'; Invoke-WebRequest -UseBasicParsing -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $p; Start-Process $p -ArgumentList '/silent','/install' -Wait");
+    if wry::webview_version().is_err() {
+        show_message(
+            "kbrowser",
+            "Не удалось установить WebView2. Скачайте вручную:\nhttps://developer.microsoft.com/microsoft-edge/webview2/",
+            false,
+        );
+        std::process::exit(1);
+    }
+}
+ 
+fn main() {
+    std::panic::set_hook(Box::new(|info| {
+        let msg = format!("Критическая ошибка:\n{info}");
+        log_error(&msg);
+        show_message("kbrowser — ошибка", &format!("{msg}\n\nЛог: {}", config_dir().join("error.log").display()), false);
+    }));
+    #[cfg(windows)]
+    ensure_webview2();
+    if let Err(e) = run() {
+        let msg = format!("Не удалось запустить браузер:\n{e}");
+        log_error(&msg);
+        show_message("kbrowser — ошибка", &format!("{msg}\n\nЛог: {}", config_dir().join("error.log").display()), false);
+        std::process::exit(1);
+    }
+}
+ 
+fn run() -> wry::Result<()> {
     let mut cfg = Config::load();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--incognito") {
         cfg.incognito = true;
     }
     let start_urls: Vec<String> = args.into_iter().filter(|a| !a.starts_with("--")).collect();
-
+ 
     let event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
     let proxy = event_loop.create_proxy();
     let window = WindowBuilder::new()
@@ -542,7 +604,7 @@ fn main() -> wry::Result<()> {
         .with_inner_size(LogicalSize::new(cfg.window_width, cfg.window_height))
         .build(&event_loop)
         .expect("не удалось создать окно");
-
+ 
     #[cfg(target_os = "linux")]
     let fixed = {
         use gtk::prelude::*;
@@ -552,14 +614,14 @@ fn main() -> wry::Result<()> {
         fixed.show_all();
         fixed
     };
-
+ 
     // --- горячие клавиши ---
     let hotkeys: HashMap<String, String> = cfg
         .keybindings
         .iter()
         .map(|(action, combo)| (canon(combo), action.clone()))
         .collect();
-
+ 
     // --- интерфейс браузера ---
     let t = &cfg.theme;
     let vars = format!(
@@ -571,14 +633,14 @@ fn main() -> wry::Result<()> {
         .replace("/*THEME_VARS*/", &vars)
         .replace("/*CHROME_CSS*/", &cfg.read_file(&cfg.chrome_css))
         .replace("__HOTKEYS__", &serde_json::to_string(&hotkeys).unwrap());
-
+ 
     let _ = std::fs::create_dir_all(data_dir());
     let mut ctx = WebContext::new(Some(data_dir().join("webdata")));
-
+ 
     let size = window.inner_size().to_logical::<u32>(window.scale_factor());
     let chrome_h = t.tab_height + t.toolbar_height;
     let p = proxy.clone();
-
+ 
     #[cfg(target_os = "linux")]
     let chrome_builder = {
         use wry::WebViewBuilderExtUnix;
@@ -586,7 +648,7 @@ fn main() -> wry::Result<()> {
     };
     #[cfg(not(target_os = "linux"))]
     let chrome_builder = WebViewBuilder::new_as_child(&window);
-
+ 
     let chrome = chrome_builder
         .with_web_context(&mut ctx)
         .with_bounds(Rect { x: 0, y: 0, width: size.width, height: chrome_h })
@@ -595,7 +657,7 @@ fn main() -> wry::Result<()> {
             let _ = p.send_event(Ev::Chrome(m));
         })
         .build()?;
-
+ 
     let mut app = App {
         cfg,
         store: Store::load(),
@@ -610,7 +672,7 @@ fn main() -> wry::Result<()> {
         proxy,
         hotkeys,
     };
-
+ 
     if start_urls.is_empty() {
         let home = app.cfg.homepage.clone();
         app.open_tab(&home);
@@ -620,7 +682,7 @@ fn main() -> wry::Result<()> {
             app.open_tab(&n);
         }
     }
-
+ 
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
         match event {
@@ -635,3 +697,4 @@ fn main() -> wry::Result<()> {
         }
     });
 }
+ 
